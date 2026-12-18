@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Crew Pulse</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050b18'/%3E%3Cpolyline points='12 7.5 5 16 12 24.5' fill='none' stroke='%233ee0c4' stroke-width='3'/%3E%3Cline x1='18.4' y1='7.5' x2='13.6' y2='24.5' stroke='%23e8f4ff' stroke-width='3'/%3E%3Cpolyline points='20 7.5 27 16 20 24.5' fill='none' stroke='%236eb0dc' stroke-width='3'/%3E%3C/svg%3E"/>
+<style>
+  :root{--bg:#f3f6f8;--card:#fff;--ink:#173040;--muted:#617888;--teal:#1c8f8a;--line:#e6eef2}
+  *{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,sans-serif}
+  header{padding:20px 18px 8px;display:flex;justify-content:space-between;align-items:end}
+  h1{margin:0;font-size:24px;letter-spacing:-.03em} .sub{color:var(--muted);font-size:13px}
+  .chips{display:flex;gap:8px;padding:12px 18px 4px;overflow:auto}
+  .chips button{border:0;background:#fff;border-radius:999px;padding:8px 14px;font-size:13px;color:var(--muted);min-height:40px}
+  .chips .on{background:#163447;color:#fff}
+  ul{list-style:none;margin:8px 16px 24px;padding:0;display:grid;gap:10px}
+  li{background:var(--card);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(23,48,64,.04)}
+  .av{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:700;color:#fff;flex-shrink:0}
+  .t1{background:#1c8f8a} .t2{background:#2c6d9a} .t3{background:#345c78} .t4{background:#0f3a48}
+  b{display:block;font-size:15px} span{font-size:12px;color:var(--muted)}
+  .tag{margin-left:auto;font-size:11px;padding:6px 10px;border-radius:999px;background:#e7f4f3;color:var(--teal);font-weight:650}
+  .late{background:#f8efe0;color:#9a6a22}
+</style>
+</head>
+<body>
+  <header>
+    <div><h1>Crew Pulse</h1><div class="sub" aria-live="polite">4 updates in the last hour</div></div>
+  </header>
+  <div class="chips" role="tablist" aria-label="Filter updates">
+    <button type="button" class="on" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-filter="design" aria-pressed="false">Design</button>
+    <button type="button" data-filter="build" aria-pressed="false">Build</button>
+    <button type="button" data-filter="review" aria-pressed="false">Review</button>
+  </div>
+  <ul>
+    <li data-category="design"><div class="av t1">AL</div><div><b>Amina L.</b><span>Shipped the resource card · 12m</span></div><span class="tag">Done</span></li>
+    <li data-category="review"><div class="av t2">JK</div><div><b>Jonas K.</b><span>Moved health checks to live · 28m</span></div><span class="tag">Review</span></li>
+    <li data-category="build"><div class="av t3">MR</div><div><b>Mei R.</b><span>Blocked on preview tokens · 41m</span></div><span class="tag late">Hold</span></li>
+    <li data-category="design"><div class="av t4">TS</div><div><b>Theo S.</b><span>Started spatial layout pass · 1h</span></div><span class="tag">Active</span></li>
+  </ul>
+<script>
+(() => {
+  const STORAGE_KEY = "crew_pulse_filter_v1";
+  const chipsContainer = document.querySelector(".chips");
+  const subtitle = document.querySelector("header .sub");
+  const buttons = Array.from(document.querySelectorAll(".chips button"));
+  const items = Array.from(document.querySelectorAll("ul li"));
+
+  if (!chipsContainer || !subtitle || buttons.length === 0 || items.length === 0) return;
+
+  const validFilters = new Set(buttons.map((btn) => btn.dataset.filter));
+
+  const readSavedFilter = () => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved && validFilters.has(saved) ? saved : "all";
+    } catch {
+      return "all";
+    }
+  };
+
+  const state = {
+    activeFilter: readSavedFilter(),
+  };
+
+  const render = () => {
+    let visibleCount = 0;
+
+    buttons.forEach((btn) => {
+      const isSelected = btn.dataset.filter === state.activeFilter;
+      btn.classList.toggle("on", isSelected);
+      btn.setAttribute("aria-pressed", String(isSelected));
+    });
+
+    items.forEach((item) => {
+      const match = state.activeFilter === "all" || item.dataset.category === state.activeFilter;
+      item.hidden = !match;
+      if (match) visibleCount += 1;
+    });
+
+    const label = state.activeFilter === "all"
+      ? `${visibleCount} updates in the last hour`
+      : `${visibleCount} ${state.activeFilter} update${visibleCount === 1 ? "" : "s"} in the last hour`;
+    subtitle.textContent = label;
+  };
+
+  chipsContainer.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-filter]");
+    if (!btn) return;
+    const nextFilter = btn.dataset.filter;
+    if (!nextFilter || !validFilters.has(nextFilter) || nextFilter === state.activeFilter) return;
+
+    state.activeFilter = nextFilter;
+    try {
+      localStorage.setItem(STORAGE_KEY, nextFilter);
+    } catch {
+      // Ignore storage errors
+    }
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

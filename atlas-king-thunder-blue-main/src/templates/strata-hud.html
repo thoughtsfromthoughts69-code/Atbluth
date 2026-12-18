@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Strata HUD</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050b18'/%3E%3Cpolyline points='12 7.5 5 16 12 24.5' fill='none' stroke='%233ee0c4' stroke-width='3'/%3E%3Cline x1='18.4' y1='7.5' x2='13.6' y2='24.5' stroke='%23e8f4ff' stroke-width='3'/%3E%3Cpolyline points='20 7.5 27 16 20 24.5' fill='none' stroke='%236eb0dc' stroke-width='3'/%3E%3C/svg%3E"/>
+<style>
+  :root{--bg:#050b14;--line:#1c4a68;--text:#d9f4ff;--muted:#7ea8c0;--accent:#3ee0c4}
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:radial-gradient(800px 400px at 50% 120%, #12324a 0%, var(--bg) 55%);color:var(--text);font-family:ui-sans-serif,system-ui,sans-serif}
+  body{min-height:100dvh;padding:18px;display:grid;grid-template-rows:auto 1fr auto}
+  header,footer{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .frame{border:1px solid var(--line);border-radius:20px;display:grid;place-items:center;position:relative;overflow:hidden}
+  .frame:before,.frame:after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--accent)}
+  .frame:before{top:12px;left:12px;border-right:0;border-bottom:0}
+  .frame:after{bottom:12px;right:12px;border-left:0;border-top:0}
+  .core{text-align:center}
+  .core b{display:block;font-size:48px;letter-spacing:.08em;color:var(--accent)}
+  .core span{letter-spacing:.24em;text-transform:uppercase;font-size:11px;color:var(--muted)}
+  .meters{display:flex;gap:10px}
+  .m{background:rgba(14,32,48,.7);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:88px}
+  .m em{display:block;font-style:normal;font-size:16px;color:var(--text)}
+</style>
+</head>
+<body>
+  <header><span>Strata // HUD</span><span>Link 99.2</span></header>
+  <div class="frame" role="button" tabindex="0" aria-label="Toggle objective timer">
+    <div class="core"><b aria-live="polite">04:12</b><span>Objective window</span></div>
+  </div>
+  <footer>
+    <div class="meters">
+      <div class="m">Hull<em>86%</em></div>
+      <div class="m">Heat<em>Low</em></div>
+      <div class="m">Range<em>1.4km</em></div>
+    </div>
+  </footer>
+<script>
+(() => {
+  const frame = document.querySelector(".frame");
+  const timerEl = document.querySelector(".core b");
+  const labelEl = document.querySelector(".core span");
+  const linkEl = document.querySelector("header span:last-child");
+  const meterValues = document.querySelectorAll(".meters .m em");
+
+  if (!frame || !timerEl || !labelEl || !linkEl || meterValues.length < 3) return;
+
+  const state = {
+    remainingSec: 252,
+    paused: false,
+    timerId: null,
+  };
+
+  const formatClock = (sec) => {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  };
+
+  const render = () => {
+    timerEl.textContent = formatClock(state.remainingSec);
+    labelEl.textContent = state.paused ? "Window paused" : "Objective window";
+  };
+
+  const tick = () => {
+    if (state.paused) return;
+    if (state.remainingSec > 0) {
+      state.remainingSec -= 1;
+    } else {
+      state.remainingSec = 252;
+    }
+    const jitter = (Math.sin(state.remainingSec * 0.4) * 0.3).toFixed(1);
+    const linkPct = (99.2 + Number(jitter)).toFixed(1);
+    linkEl.textContent = `Link ${linkPct}`;
+    render();
+  };
+
+  const togglePause = () => {
+    state.paused = !state.paused;
+    render();
+  };
+
+  frame.addEventListener("click", togglePause);
+  frame.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      togglePause();
+    }
+  });
+
+  state.timerId = setInterval(tick, 1000);
+  window.addEventListener("pagehide", () => {
+    if (state.timerId !== null) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Night Gate</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050b18'/%3E%3Cpolyline points='12 7.5 5 16 12 24.5' fill='none' stroke='%233ee0c4' stroke-width='3'/%3E%3Cline x1='18.4' y1='7.5' x2='13.6' y2='24.5' stroke='%23e8f4ff' stroke-width='3'/%3E%3Cpolyline points='20 7.5 27 16 20 24.5' fill='none' stroke='%236eb0dc' stroke-width='3'/%3E%3C/svg%3E"/>
+<style>
+  :root{--bg:#070f1c;--panel:#0d1a2e;--line:#1d3654;--text:#e7f3ff;--muted:#86a0b8;--accent:#3ee0c4}
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:radial-gradient(1200px 600px at 80% -10%, #123056 0%, var(--bg) 55%);color:var(--text);font-family:ui-sans-serif,system-ui,sans-serif}
+  body{min-height:100dvh;display:grid;place-items:center;padding:24px}
+  .panel{width:min(100%,400px);background:color-mix(in oklab, var(--panel) 88%, transparent);border:1px solid var(--line);border-radius:24px;padding:28px 24px 24px}
+  .kicker{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+  h1{margin:0 0 8px;font-size:28px;letter-spacing:-.03em}
+  p{margin:0 0 22px;color:var(--muted);font-size:14px;line-height:1.5}
+  label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+  input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#081525;color:var(--text);padding:0 14px;margin-bottom:14px;font-size:16px}
+  input:focus{outline:2px solid color-mix(in oklab, var(--accent) 50%, transparent);border-color:var(--accent)}
+  button{width:100%;height:52px;border:0;border-radius:14px;background:var(--accent);color:#04201c;font-weight:700;letter-spacing:.16em;text-transform:uppercase;font-size:14px}
+  .row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin:12px 2px 0}
+  a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+  <form class="panel" novalidate>
+    <p class="kicker">Access node 812</p>
+    <h1>Night Gate</h1>
+    <p class="status" aria-live="polite">Sign in to the spatial workspace. Sessions persist on this device.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" placeholder="you@studio.io" value="ada@aperture.io"/>
+    <label for="pw">Passphrase</label>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••" value="••••••••"/>
+    <button type="submit">Enter workspace</button>
+    <div class="row"><span>SSO available</span><a href="#recover">Recover access</a></div>
+  </form>
+<script>
+(() => {
+  const STORAGE_KEY = "night_gate_session_v1";
+  const form = document.querySelector("form.panel");
+  const statusEl = document.querySelector("form.panel .status");
+  const emailInput = document.getElementById("email");
+  const pwInput = document.getElementById("pw");
+  const submitBtn = form ? form.querySelector("button[type='submit']") : null;
+  const recoverLink = form ? form.querySelector("a[href='#recover']") : null;
+
+  if (!form || !statusEl || !emailInput || !pwInput || !submitBtn) return;
+
+  const state = {
+    isSubmitting: false,
+  };
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed.email === "string" && parsed.email.trim()) {
+        emailInput.value = parsed.email.trim();
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+
+  const setStatus = (msg) => {
+    statusEl.textContent = msg;
+  };
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (state.isSubmitting) return;
+
+    const email = emailInput.value.trim();
+    const passphrase = pwInput.value;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setStatus("Enter a valid studio email address to continue.");
+      emailInput.focus();
+      return;
+    }
+
+    if (passphrase.length < 4) {
+      setStatus("Passphrase must be at least 4 characters.");
+      pwInput.focus();
+      return;
+    }
+
+    state.isSubmitting = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Verifying...";
+    setStatus(`Authenticating ${email} on node 812...`);
+
+    setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, updatedAt: Date.now() }));
+      } catch {
+        // Ignore storage write errors
+      }
+      state.isSubmitting = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Session active";
+      setStatus(`Signed in as ${email}. Session saved on this device.`);
+    }, 350);
+  });
+
+  if (recoverLink) {
+    recoverLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      if (!email) {
+        setStatus("Enter your email first, then select Recover access.");
+        emailInput.focus();
+        return;
+      }
+      setStatus(`Recovery link queued for ${email}. Check your studio inbox.`);
+    });
+  }
+})();
+</script>
+</body>
+</html>

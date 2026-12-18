@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Helix Play</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050b18'/%3E%3Cpolyline points='12 7.5 5 16 12 24.5' fill='none' stroke='%233ee0c4' stroke-width='3'/%3E%3Cline x1='18.4' y1='7.5' x2='13.6' y2='24.5' stroke='%23e8f4ff' stroke-width='3'/%3E%3Cpolyline points='20 7.5 27 16 20 24.5' fill='none' stroke='%236eb0dc' stroke-width='3'/%3E%3C/svg%3E"/>
+<style>
+  :root{--bg:#10151c;--card:#1a222c;--text:#eef3f7;--muted:#8b9aaa;--accent:#3ee0c4}
+  *{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,sans-serif}
+  body{min-height:100dvh;padding:20px 20px 32px;display:flex;flex-direction:column;gap:18px}
+  .art{height:220px;border-radius:28px;background:radial-gradient(circle at 30% 30%, #3ee0c4 0%, #1a6a9a 42%, #122033 100%);display:grid;place-items:center}
+  .art span{width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:grid;place-items:center}
+  .art i{width:0;height:0;border-left:22px solid #fff;border-top:14px solid transparent;border-bottom:14px solid transparent;margin-left:6px}
+  h1{margin:8px 0 0;font-size:26px;letter-spacing:-.03em}
+  .by{color:var(--muted);font-size:14px}
+  .time{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px}
+  .track{height:6px;background:#2a3440;border-radius:99px;overflow:hidden}
+  .track b{display:block;width:38%;height:100%;background:var(--accent)}
+  .controls{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:8px}
+  .controls button{width:52px;height:52px;border-radius:50%;border:0;background:var(--card);color:var(--text);font-size:16px}
+  .controls .main{width:68px;height:68px;background:var(--accent);color:#04201c;font-weight:800}
+  .queue{background:var(--card);border-radius:20px;padding:8px 6px}
+  .q{display:flex;justify-content:space-between;padding:12px 12px;font-size:14px}
+  .q span{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+  <div class="art" aria-hidden="true"><span><i></i></span></div>
+  <div>
+    <div class="by">Now playing</div>
+    <h1>Signal Drift</h1>
+    <div class="by">Vesper Line · Spatial Mix</div>
+    <div class="time"><span>1:24</span><span>3:41</span></div>
+    <div class="track"><b></b></div>
+  </div>
+  <div class="controls">
+    <button type="button" data-action="prev" aria-label="Previous">|&#9664;</button>
+    <button class="main" type="button" data-action="toggle" aria-label="Play" aria-pressed="false">II</button>
+    <button type="button" data-action="next" aria-label="Next">&#9654;|</button>
+  </div>
+  <div class="queue">
+    <div class="q" role="button" tabindex="0" data-index="1">Night Circuit <span>2:58</span></div>
+    <div class="q" role="button" tabindex="0" data-index="2">Teal Horizon <span>4:12</span></div>
+    <div class="q" role="button" tabindex="0" data-index="3">Gate 812 <span>3:07</span></div>
+  </div>
+<script>
+(() => {
+  const TRACKS = [
+    { title: "Signal Drift", artist: "Vesper Line · Spatial Mix", duration: 221 },
+    { title: "Night Circuit", artist: "Vesper Line · Spatial Mix", duration: 178 },
+    { title: "Teal Horizon", artist: "Vesper Line · Spatial Mix", duration: 252 },
+    { title: "Gate 812", artist: "Vesper Line · Spatial Mix", duration: 187 },
+  ];
+
+  const titleEl = document.querySelector("h1");
+  const artistEl = document.querySelectorAll(".by")[1];
+  const timeSpans = document.querySelectorAll(".time span");
+  const trackBar = document.querySelector(".track");
+  const progressFill = document.querySelector(".track b");
+  const controls = document.querySelector(".controls");
+  const toggleBtn = document.querySelector(".controls .main");
+  const queueEl = document.querySelector(".queue");
+  const queueRows = Array.from(document.querySelectorAll(".queue .q"));
+
+  if (!titleEl || !artistEl || timeSpans.length < 2 || !trackBar || !progressFill || !controls || !toggleBtn || !queueEl) {
+    return;
+  }
+
+  const state = {
+    index: 0,
+    elapsed: 84,
+    isPlaying: false,
+    timerId: null,
+  };
+
+  const formatTime = (sec) => {
+    const clamped = Math.max(0, Math.floor(sec));
+    const mins = Math.floor(clamped / 60);
+    const rem = clamped % 60;
+    return `${mins}:${String(rem).padStart(2, "0")}`;
+  };
+
+  const render = () => {
+    const current = TRACKS[state.index];
+    const pct = Math.min(100, Math.max(0, (state.elapsed / current.duration) * 100));
+
+    titleEl.textContent = current.title;
+    artistEl.textContent = current.artist;
+    timeSpans[0].textContent = formatTime(state.elapsed);
+    timeSpans[1].textContent = formatTime(current.duration);
+    progressFill.style.width = `${pct.toFixed(1)}%`;
+
+    toggleBtn.textContent = state.isPlaying ? "II" : "▶";
+    toggleBtn.setAttribute("aria-label", state.isPlaying ? "Pause" : "Play");
+    toggleBtn.setAttribute("aria-pressed", String(state.isPlaying));
+
+    const upcoming = [];
+    for (let offset = 1; offset < TRACKS.length; offset += 1) {
+      const idx = (state.index + offset) % TRACKS.length;
+      upcoming.push({ idx, track: TRACKS[idx] });
+    }
+    queueRows.forEach((row, i) => {
+      const item = upcoming[i];
+      if (!item) return;
+      row.dataset.index = String(item.idx);
+      row.innerHTML = `${item.track.title} <span>${formatTime(item.track.duration)}</span>`;
+    });
+  };
+
+  const stopTimer = () => {
+    if (state.timerId !== null) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  };
+
+  const startTimer = () => {
+    stopTimer();
+    state.timerId = setInterval(() => {
+      if (!state.isPlaying) return;
+      const current = TRACKS[state.index];
+      if (state.elapsed + 1 >= current.duration) {
+        state.index = (state.index + 1) % TRACKS.length;
+        state.elapsed = 0;
+      } else {
+        state.elapsed += 1;
+      }
+      render();
+    }, 1000);
+  };
+
+  const selectTrack = (index, autoplay = true) => {
+    state.index = ((index % TRACKS.length) + TRACKS.length) % TRACKS.length;
+    state.elapsed = 0;
+    if (autoplay) {
+      state.isPlaying = true;
+      startTimer();
+    }
+    render();
+  };
+
+  controls.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === "toggle") {
+      state.isPlaying = !state.isPlaying;
+      if (state.isPlaying) startTimer();
+      else stopTimer();
+      render();
+    } else if (action === "prev") {
+      if (state.elapsed > 3) {
+        state.elapsed = 0;
+        render();
+      } else {
+        selectTrack(state.index - 1, state.isPlaying);
+      }
+    } else if (action === "next") {
+      selectTrack(state.index + 1, state.isPlaying);
+    }
+  });
+
+  queueEl.addEventListener("click", (e) => {
+    const row = e.target.closest(".q[data-index]");
+    if (!row) return;
+    const idx = Number(row.dataset.index);
+    if (Number.isInteger(idx)) selectTrack(idx, true);
+  });
+
+  queueEl.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target.closest(".q[data-index]");
+    if (!row) return;
+    e.preventDefault();
+    const idx = Number(row.dataset.index);
+    if (Number.isInteger(idx)) selectTrack(idx, true);
+  });
+
+  trackBar.addEventListener("click", (e) => {
+    const rect = trackBar.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    state.elapsed = Math.round(ratio * TRACKS[state.index].duration);
+    render();
+  });
+
+  window.addEventListener("pagehide", stopTimer);
+})();
+</script>
+</body>
+</html>
